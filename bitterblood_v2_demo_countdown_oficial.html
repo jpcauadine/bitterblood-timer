@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MDP: Broken Reality V2 — Contagem Regressiva Oficial</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#090612',
+            card: '#120c24',
+            violetGlow: '#8b5cf6',
+            neonPurple: '#a855f7',
+            crimsonAlert: '#ef4444',
+          },
+          animation: {
+            'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'float': 'float 6s ease-in-out infinite',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-8px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #090612;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    /* Fundo sutil com grade e scanlines estilo CRT / Psych Engine */
+    .bg-grid-pattern {
+      background-size: 44px 44px;
+      background-image: 
+        linear-gradient(to right, rgba(139, 92, 246, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(139, 92, 246, 0.06) 1px, transparent 1px);
+    }
+
+    .scanlines {
+      background: linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0),
+        rgba(255, 255, 255, 0) 50%,
+        rgba(0, 0, 0, 0.25) 50%,
+        rgba(0, 0, 0, 0.25)
+      );
+      background-size: 100% 4px;
+    }
+
+    /* Brilho nos cartões digitais */
+    .timer-card {
+      background: linear-gradient(160deg, rgba(24, 15, 48, 0.92) 0%, rgba(12, 8, 26, 0.96) 100%);
+      box-shadow: 0 12px 35px -10px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(168, 85, 247, 0.25);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .timer-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(168, 85, 247, 0.7);
+      box-shadow: 0 16px 40px -8px rgba(139, 92, 246, 0.35), inset 0 1px 0 rgba(216, 180, 254, 0.4);
+    }
+
+    .digit-glow {
+      text-shadow: 0 0 24px rgba(168, 85, 247, 0.55);
+    }
+
+    .crimson-glow {
+      text-shadow: 0 0 24px rgba(239, 68, 68, 0.65);
+    }
+
+    @keyframes tickPop {
+      0% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    .tick-pop {
+      animation: tickPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-grid-pattern relative selection:bg-purple-600 selection:text-white">
+
+  <!-- Camadas de brilho ambiente e scanlines -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+    <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[680px] h-[360px] bg-purple-600/20 blur-[130px] rounded-full animate-pulse-slow"></div>
+    <div class="absolute bottom-0 right-0 w-[420px] h-[320px] bg-red-600/10 blur-[130px] rounded-full"></div>
+    <div class="absolute inset-0 scanlines opacity-40"></div>
+  </div>
+
+  <!-- Canvas de partículas para celebração quando zerar -->
+  <canvas id="celebrationCanvas" class="fixed inset-0 pointer-events-none z-20"></canvas>
+
+  <!-- Barra Superior -->
+  <header class="relative z-10 w-full max-w-5xl mx-auto px-4 pt-6 sm:pt-8 flex flex-wrap items-center justify-between gap-3">
+    <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-purple-950/70 border border-purple-500/30 backdrop-blur-md">
+      <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-purple-400 animate-ping"></span>
+      <span class="text-xs font-bold tracking-widest uppercase text-purple-200">Official Release Countdown</span>
+    </div>
+
+    <!-- Controle de Áudio Sintetizado -->
+    <button
+      id="soundToggleBtn"
+      type="button"
+      class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/80 hover:bg-purple-950/80 border border-purple-500/30 text-xs font-semibold text-purple-200 transition cursor-pointer"
+      title="Ativar ou silenciar pulso sonoro a cada segundo"
+    >
+      <span id="soundIcon">🔇</span>
+      <span id="soundLabel">Som: Mudo</span>
+    </button>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="relative z-10 w-full max-w-5xl mx-auto px-4 py-8 sm:py-10 flex flex-col items-center text-center">
+
+    <!-- Título e Subtítulo -->
+    <div class="mb-8 sm:mb-10 max-w-3xl">
+      <p class="text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-red-400 mb-2">
+        By Vexus Design Pro &amp; Team
+      </p>
+      <h1 class="font-display text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(139,92,246,0.45)]">
+        MDP: BROKEN REALITY <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-fuchsia-400 to-red-400">V2</span>
+      </h1>
+      <div class="mt-3 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-xl bg-red-950/40 border border-red-500/30">
+        <span class="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-red-300">
+          BITTERBLOOD V2 DEMO
+        </span>
+        <span class="text-purple-400">•</span>
+        <span class="text-xs sm:text-sm font-bold tracking-wider uppercase text-purple-200">
+          7 MINUTES OF PEAK
+        </span>
+      </div>
+    </div>
+
+    <!-- Container do Contador Regressivo (4 Blocos) -->
+    <section id="countdownGrid" aria-label="Tempo restante para o lançamento" class="w-full grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 max-w-4xl">
+      <!-- DIAS -->
+      <div class="timer-card rounded-2xl sm:rounded-3xl border border-purple-500/35 p-4 sm:p-7 flex flex-col items-center justify-center">
+        <span id="daysValue" class="font-mono text-5xl sm:text-6xl md:text-7xl font-extrabold text-white digit-glow tabular-nums">
+          00
+        </span>
+        <span class="mt-2 text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-purple-300">
+          Dias
+        </span>
+      </div>
+
+      <!-- HORAS -->
+      <div class="timer-card rounded-2xl sm:rounded-3xl border border-purple-500/35 p-4 sm:p-7 flex flex-col items-center justify-center">
+        <span id="hoursValue" class="font-mono text-5xl sm:text-6xl md:text-7xl font-extrabold text-white digit-glow tabular-nums">
+          00
+        </span>
+        <span class="mt-2 text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-purple-300">
+          Horas
+        </span>
+      </div>
+
+      <!-- MINUTOS -->
+      <div class="timer-card rounded-2xl sm:rounded-3xl border border-purple-500/35 p-4 sm:p-7 flex flex-col items-center justify-center">
+        <span id="minutesValue" class="font-mono text-5xl sm:text-6xl md:text-7xl font-extrabold text-white digit-glow tabular-nums">
+          00
+        </span>
+        <span class="mt-2 text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-purple-300">
+          Minutos
+        </span>
+      </div>
+
+      <!-- SEGUNDOS -->
+      <div class="timer-card rounded-2xl sm:rounded-3xl border border-red-500/45 p-4 sm:p-7 flex flex-col items-center justify-center">
+        <span id="secondsValue" class="font-mono text-5xl sm:text-6xl md:text-7xl font-extrabold text-red-400 crimson-glow tabular-nums">
+          00
+        </span>
+        <span class="mt-2 text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-red-300">
+          Segundos
+        </span>
+      </div>
+    </section>
+
+    <!-- Banner de Lançamento (Aparece quando o timer zera) -->
+    <section id="launchedBanner" class="hidden w-full max-w-3xl rounded-3xl bg-gradient-to-r from-purple-900/70 via-fuchsia-900/70 to-red-900/70 border-2 border-purple-400 p-6 sm:p-10 shadow-[0_0_50px_rgba(168,85,247,0.5)]">
+      <p class="text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-purple-200 mb-2">
+        O MOMENTO CHEGOU • IT'S OUT NOW!
+      </p>
+      <h2 class="font-display text-3xl sm:text-5xl font-bold text-white">
+        A DEMO DO BITTERBLOOD V2 ESTÁ NO AR!
+      </h2>
+      <p class="mt-3 text-sm sm:text-base text-purple-100">
+        "I never die — 7 Minutes of Peak finalmente liberado para a comunidade!"
+      </p>
+    </section>
+
+    <!-- Barra de Progresso até o Lançamento -->
+    <div class="w-full max-w-3xl mt-8 sm:mt-10 bg-slate-950/75 border border-purple-500/25 rounded-2xl p-4 sm:p-5 backdrop-blur-md">
+      <div class="flex items-center justify-between text-xs sm:text-sm font-semibold mb-2">
+        <span class="text-purple-200">Progresso até a Demo</span>
+        <span id="progressPercent" class="font-mono font-bold text-purple-400">0.00%</span>
+      </div>
+      <div class="w-full h-3 rounded-full bg-purple-950/90 overflow-hidden p-0.5 border border-purple-500/20">
+        <div
+          id="progressBarFill"
+          class="h-full rounded-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-red-500 transition-all duration-500"
+          style="width: 0%"
+        ></div>
+      </div>
+      <div class="mt-3 flex flex-col sm:flex-row items-center justify-between gap-1 text-xs text-slate-400">
+        <span>Início da contagem: 01/12/2026</span>
+        <span class="font-semibold text-purple-200">Base Oficial: 15/12/2026 às 13:00 BRT (UTC-3)</span>
+      </div>
+    </div>
+
+    <!-- Card de Horário Local Automático + Simulador de Fuso -->
+    <section aria-label="Horário de lançamento no seu fuso" class="w-full max-w-3xl mt-5 bg-gradient-to-br from-purple-950/55 via-slate-950/85 to-red-950/35 border border-purple-500/35 rounded-2xl sm:rounded-3xl p-5 sm:p-6 backdrop-blur-md shadow-[0_10px_35px_rgba(0,0,0,0.6)] text-left">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-purple-500/20">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-purple-300">
+            <span>🌍</span>
+            <span>Your Local Release Time • Horário Local</span>
+          </span>
+          <h2 id="localZoneTitle" class="text-sm sm:text-base font-bold text-white mt-0.5">
+            Detectando fuso horário...
+          </h2>
+        </div>
+
+        <!-- Seletor para testar como aparece em outros países (China, EUA, Brasil, etc.) -->
+        <div class="flex flex-col sm:items-end">
+          <label for="timezoneSelect" class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+            Fuso / Testar País:
+          </label>
+          <select
+            id="timezoneSelect"
+            class="bg-slate-900/95 border border-purple-500/40 hover:border-purple-400 text-purple-100 text-xs font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
+          >
+            <option value="auto">📍 Automático (Seu Fuso Local)</option>
+            <option value="America/Sao_Paulo">🇧🇷 Brasil (BRT / UTC-3)</option>
+            <option value="Asia/Shanghai">🇨🇳 China (CST / Beijing)</option>
+            <option value="America/Chicago">🇺🇸 EUA - Texas / Central (CST)</option>
+            <option value="America/New_York">🇺🇸 EUA - Nova York (EST)</option>
+            <option value="America/Argentina/Buenos_Aires">🇦🇷 Argentina (ART / UTC-3)</option>
+            <option value="Europe/London">🇬🇧 Reino Unido (GMT / London)</option>
+            <option value="Asia/Tokyo">🇯🇵 Japão (JST / Tokyo)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+        <!-- Data e Hora exatas do lançamento no fuso do visitante -->
+        <div class="rounded-2xl bg-purple-950/45 border border-purple-500/25 p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-purple-300">
+            Lançamento no seu horário:
+          </p>
+          <p id="localReleaseDate" class="text-sm sm:text-base font-semibold text-purple-100 mt-1 capitalize">
+            --
+          </p>
+          <p id="localReleaseClock" class="font-mono text-2xl sm:text-3xl font-extrabold text-white digit-glow mt-0.5">
+            --:--
+          </p>
+        </div>
+
+        <!-- Relógio ao vivo do visitante + Comparação com Brasília -->
+        <div class="rounded-2xl bg-slate-900/60 border border-slate-700/40 p-4 flex flex-col justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Agora nesse fuso horário:
+            </p>
+            <p id="visitorLiveClock" class="font-mono text-lg sm:text-xl font-bold text-red-300 mt-0.5 tabular-nums">
+              --:--:--
+            </p>
+          </div>
+          <p id="timezoneBadge" class="text-xs text-slate-400">
+            Oficial: 15/12/2026 às 13:00 (UTC-3)
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ações / Compartilhar Hype -->
+    <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+      <button
+        id="copyHypeEnBtn"
+        type="button"
+        class="inline-flex items-center gap-2.5 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 active:scale-[0.98] text-white font-bold text-sm sm:text-base shadow-[0_8px_25px_rgba(139,92,246,0.45)] transition cursor-pointer"
+      >
+        <span>📋</span>
+        <span>Copy Hype Message (EN)</span>
+      </button>
+
+      <button
+        id="copyHypePtBtn"
+        type="button"
+        class="inline-flex items-center gap-2.5 px-5 py-3.5 rounded-2xl bg-slate-900/90 hover:bg-purple-950/80 border border-purple-500/40 active:scale-[0.98] text-purple-100 font-bold text-sm sm:text-base transition cursor-pointer"
+      >
+        <span>🇧🇷</span>
+        <span>Copiar Mensagem (PT-BR)</span>
+      </button>
+    </div>
+
+    <!-- Toast de feedback (substitui alert) -->
+    <div
+      id="toastNotification"
+      class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-purple-950/95 border border-purple-400/60 text-purple-100 text-xs sm:text-sm font-semibold shadow-2xl opacity-0 pointer-events-none transition-all duration-300"
+    >
+      Mensagem de hype copiada para a área de transferência!
+    </div>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="relative z-10 w-full max-w-5xl mx-auto px-4 pb-6 pt-2 text-center text-xs text-slate-500">
+    <p>MDP: Broken Reality V2 • BitterBlood V2 Demo • Global Sync (Base: 15/12/2026 13:00 BRT)</p>
+  </footer>
+
+  <script>
+    (function () {
+      // Data alvo oficial: 15 de Dezembro de 2026 às 13:00:00 no fuso de Brasília (UTC-3)
+      const TARGET_TIMESTAMP = new Date("2026-12-15T13:00:00-03:00").getTime();
+      // Ponto inicial da barra de progresso: 1 de Dezembro de 2026 às 00:00:00 (UTC-3)
+      const START_TIMESTAMP = new Date("2026-12-01T00:00:00-03:00").getTime();
+
+      const daysEl = document.getElementById("daysValue");
+      const hoursEl = document.getElementById("hoursValue");
+      const minutesEl = document.getElementById("minutesValue");
+      const secondsEl = document.getElementById("secondsValue");
+      const progressFillEl = document.getElementById("progressBarFill");
+      const progressPercentEl = document.getElementById("progressPercent");
+      const countdownGridEl = document.getElementById("countdownGrid");
+      const launchedBannerEl = document.getElementById("launchedBanner");
+      const statusDotEl = document.getElementById("statusDot");
+
+      // Elementos de fuso horário local
+      const timezoneSelectEl = document.getElementById("timezoneSelect");
+      const localZoneTitleEl = document.getElementById("localZoneTitle");
+      const localReleaseDateEl = document.getElementById("localReleaseDate");
+      const localReleaseClockEl = document.getElementById("localReleaseClock");
+      const visitorLiveClockEl = document.getElementById("visitorLiveClock");
+      const timezoneBadgeEl = document.getElementById("timezoneBadge");
+
+      const copyHypeEnBtn = document.getElementById("copyHypeEnBtn");
+      const copyHypePtBtn = document.getElementById("copyHypePtBtn");
+      const toastEl = document.getElementById("toastNotification");
+      const soundToggleBtn = document.getElementById("soundToggleBtn");
+      const soundIconEl = document.getElementById("soundIcon");
+      const soundLabelEl = document.getElementById("soundLabel");
+
+      let lastSecond = -1;
+      let soundEnabled = false;
+      let audioCtx = null;
+      let celebrationStarted = false;
+
+      // Detecta o fuso horário real do navegador do visitante
+      const detectedTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
+      const detectedLocale = navigator.language || "pt-BR";
+      let activeTimeZone = detectedTimeZone;
+
+      // Formata números com 2 dígitos
+      function padZero(num) {
+        return String(Math.max(0, num)).padStart(2, "0");
+      }
+
+      // Obtém o nome curto / offset do fuso horário para exibição clara
+      function getTimeZoneOffsetLabel(dateObj, timeZone) {
+        try {
+          const parts = new Intl.DateTimeFormat("en-US", {
+            timeZone,
+            timeZoneName: "shortOffset"
+          }).formatToParts(dateObj);
+          const tzPart = parts.find((p) => p.type === "timeZoneName");
+          return tzPart ? tzPart.value : timeZone;
+        } catch (e) {
+          return timeZone;
+        }
+      }
+
+      // Atualiza o card de horário local com base no fuso detectado ou selecionado
+      function renderLocalTimezoneInfo() {
+        const releaseDateObj = new Date(TARGET_TIMESTAMP);
+        const nowObj = new Date();
+        const isAuto = timezoneSelectEl.value === "auto";
+        const displayLocale = isAuto ? detectedLocale : undefined;
+
+        const offsetLabel = getTimeZoneOffsetLabel(releaseDateObj, activeTimeZone);
+        localZoneTitleEl.textContent = `${activeTimeZone} (${offsetLabel})`;
+
+        try {
+          // Data formatada no fuso do visitante (ex: quarta-feira, 16 de dezembro de 2026 na China)
+          const dateFormatted = new Intl.DateTimeFormat(displayLocale, {
+            timeZone: activeTimeZone,
+            weekday: "long",
+            day: "2-digit",
+            month: "long",
+            year: "numeric"
+          }).format(releaseDateObj);
+
+          // Hora formatada no fuso do visitante (ex: 00:00 na China, 13:00 no Brasil, 10:00 no Texas)
+          const timeFormatted = new Intl.DateTimeFormat(displayLocale, {
+            timeZone: activeTimeZone,
+            hour: "2-digit",
+            minute: "2-digit"
+          }).format(releaseDateObj);
+
+          // Relógio ao vivo do visitante
+          const liveNowFormatted = new Intl.DateTimeFormat(displayLocale, {
+            timeZone: activeTimeZone,
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          }).format(nowObj);
+
+          localReleaseDateEl.textContent = dateFormatted;
+          localReleaseClockEl.textContent = `${timeFormatted} (${offsetLabel})`;
+          visitorLiveClockEl.textContent = liveNowFormatted;
+        } catch (err) {
+          localReleaseDateEl.textContent = "15/12/2026";
+          localReleaseClockEl.textContent = "13:00 (UTC-3)";
+        }
+
+        if (activeTimeZone === "America/Sao_Paulo") {
+          timezoneBadgeEl.textContent = "Você já está no horário oficial de lançamento (Brasília / UTC-3).";
+        } else {
+          timezoneBadgeEl.textContent = "Convertido automaticamente de 15/12/2026 às 13:00 BRT (UTC-3).";
+        }
+      }
+
+      timezoneSelectEl.addEventListener("change", function () {
+        activeTimeZone = this.value === "auto" ? detectedTimeZone : this.value;
+        renderLocalTimezoneInfo();
+      });
+
+      // Gera um pulso synth discreto via Web Audio API a cada segundo (quando ativado)
+      function playSynthTick(isUrgent) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(isUrgent ? 520 : 330, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.08);
+
+          gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.095);
+        } catch (err) {
+          // Ignora bloqueios de áudio se houver
+        }
+      }
+
+      soundToggleBtn.addEventListener("click", function () {
+        soundEnabled = !soundEnabled;
+        if (soundEnabled) {
+          soundIconEl.textContent = "🔊";
+          soundLabelEl.textContent = "Som: Ativo";
+          playSynthTick(false);
+        } else {
+          soundIconEl.textContent = "🔇";
+          soundLabelEl.textContent = "Som: Mudo";
+        }
+      });
+
+      // Mostra notificação visual temporária
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.remove("opacity-0", "translate-y-2");
+        toastEl.classList.add("opacity-100", "translate-y-0");
+        clearTimeout(toastEl._hideTimer);
+        toastEl._hideTimer = setTimeout(() => {
+          toastEl.classList.remove("opacity-100", "translate-y-0");
+          toastEl.classList.add("opacity-0", "translate-y-2");
+        }, 2800);
+      }
+
+      // Função auxiliar para copiar texto com segurança
+      function copyTextToClipboard(text, toastMsg) {
+        const tempTextarea = document.createElement("textarea");
+        tempTextarea.value = text;
+        tempTextarea.style.position = "fixed";
+        tempTextarea.style.opacity = "0";
+        document.body.appendChild(tempTextarea);
+        tempTextarea.select();
+        try {
+          document.execCommand("copy");
+          showToast(toastMsg);
+        } catch (err) {
+          showToast("Não foi possível copiar automaticamente.");
+        }
+        document.body.removeChild(tempTextarea);
+      }
+
+      // Copiar mensagem de hype em Inglês (para a comunidade global no Discord/YouTube)
+      copyHypeEnBtn.addEventListener("click", function () {
+        const now = Date.now();
+        const diff = TARGET_TIMESTAMP - now;
+        let shareText = "";
+
+        if (diff <= 0) {
+          shareText = "🔥 THE BITTERBLOOD V2 DEMO (MDP: Broken Reality V2) IS OUT NOW! 7 Minutes of Peak! 👀💀";
+        } else {
+          const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+          const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+          const m = Math.floor((diff / 1000 / 60) % 60);
+          const s = Math.floor((diff / 1000) % 60);
+          shareText = `⏳ ${d}d ${padZero(h)}h ${padZero(m)}m ${padZero(s)}s left until the official release of BitterBlood V2 Demo (MDP: Broken Reality V2) — Dec 15 at 13:00 BRT (UTC-3)! 🔥👀`;
+        }
+
+        copyTextToClipboard(shareText, "English hype message copied!");
+      });
+
+      // Copiar mensagem de hype em Português
+      copyHypePtBtn.addEventListener("click", function () {
+        const now = Date.now();
+        const diff = TARGET_TIMESTAMP - now;
+        let shareText = "";
+
+        if (diff <= 0) {
+          shareText = "🔥 A DEMO DE BITTERBLOOD V2 (MDP: Broken Reality V2) JÁ SAIU! 7 Minutes of Peak disponível agora! 👀💀";
+        } else {
+          const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+          const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+          const m = Math.floor((diff / 1000 / 60) % 60);
+          const s = Math.floor((diff / 1000) % 60);
+          shareText = `⏳ Faltam ${d}d ${padZero(h)}h ${padZero(m)}m ${padZero(s)}s para o lançamento oficial da DEMO de BitterBlood V2 (MDP: Broken Reality V2) — 15/12 às 13:00 (Horário de Brasília)! 🔥👀`;
+        }
+
+        copyTextToClipboard(shareText, "Mensagem de hype em português copiada!");
+      });
+
+      // Atualiza os dígitos, o horário local e a barra de progresso
+      function updateCountdown() {
+        const now = Date.now();
+        const remaining = TARGET_TIMESTAMP - now;
+
+        renderLocalTimezoneInfo();
+
+        // Cálculo da barra de progresso
+        const totalDuration = TARGET_TIMESTAMP - START_TIMESTAMP;
+        const elapsed = now - START_TIMESTAMP;
+        const rawPct = totalDuration > 0 ? (elapsed / totalDuration) * 100 : 100;
+        const clampedPct = Math.min(100, Math.max(0, rawPct));
+        progressFillEl.style.width = clampedPct.toFixed(2) + "%";
+        progressPercentEl.textContent = clampedPct.toFixed(2) + "%";
+
+        if (remaining <= 0) {
+          daysEl.textContent = "00";
+          hoursEl.textContent = "00";
+          minutesEl.textContent = "00";
+          secondsEl.textContent = "00";
+          countdownGridEl.classList.add("hidden");
+          launchedBannerEl.classList.remove("hidden");
+          statusDotEl.classList.remove("bg-purple-400");
+          statusDotEl.classList.add("bg-red-500");
+
+          if (!celebrationStarted) {
+            celebrationStarted = true;
+            startCelebrationParticles();
+          }
+          return;
+        }
+
+        const days = Math.floor(remaining / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((remaining / (1000 * 60 * 60)) % 24);
+        const minutes = Math.floor((remaining / 1000 / 60) % 60);
+        const seconds = Math.floor((remaining / 1000) % 60);
+
+        daysEl.textContent = padZero(days);
+        hoursEl.textContent = padZero(hours);
+        minutesEl.textContent = padZero(minutes);
+
+        if (seconds !== lastSecond) {
+          lastSecond = seconds;
+          secondsEl.textContent = padZero(seconds);
+          secondsEl.classList.remove("tick-pop");
+          void secondsEl.offsetWidth; // força reinício da animação
+          secondsEl.classList.add("tick-pop");
+          playSynthTick(remaining < 60000);
+        }
+      }
+
+      // Efeito de partículas roxas e vermelhas quando o contador chega a zero
+      function startCelebrationParticles() {
+        const canvas = document.getElementById("celebrationCanvas");
+        const ctx = canvas.getContext("2d");
+        let width = (canvas.width = window.innerWidth);
+        let height = (canvas.height = window.innerHeight);
+
+        window.addEventListener("resize", () => {
+          width = canvas.width = window.innerWidth;
+          height = canvas.height = window.innerHeight;
+        });
+
+        const colors = ["#a855f7", "#8b5cf6", "#ef4444", "#f43f5e", "#e879f9"];
+        const particles = Array.from({ length: 95 }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height - height,
+          size: Math.random() * 6 + 3,
+          speedY: Math.random() * 2.5 + 1.2,
+          speedX: (Math.random() - 0.5) * 1.5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rotation: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.08
+        }));
+
+        function animateParticles() {
+          ctx.clearRect(0, 0, width, height);
+          for (const p of particles) {
+            p.y += p.speedY;
+            p.x += p.speedX;
+            p.rotation += p.rotSpeed;
+
+            if (p.y > height + 10) {
+              p.y = -10;
+              p.x = Math.random() * width;
+            }
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rotation);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+            ctx.restore();
+          }
+          requestAnimationFrame(animateParticles);
+        }
+
+        animateParticles();
+      }
+
+      // Inicializa imediatamente e atualiza a cada 250ms para precisão de segundo
+      updateCountdown();
+      setInterval(updateCountdown, 250);
+    })();
+  </script>
+</body>
+</html>
